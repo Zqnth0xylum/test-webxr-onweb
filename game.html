@@ -64,32 +64,69 @@ function makeTarget() {
   return el;
 }
 
-function shoot() {
+function shoot(side) {
   if (!timer) return;
   const THREE = AFRAME.THREE;
   const camera = document.querySelector('a-scene').camera;
   camera.updateMatrixWorld();
   const ray = new THREE.Raycaster();
   ray.setFromCamera(new THREE.Vector2(0, 0), camera);   // 画面中央へ撃つ
-  const hit = ray.intersectObjects(targets.map(t => t.object3D), true)[0];
-  if (!hit) return;
-  const el = targets.find(t => t.object3D.getObjectById(hit.object.id));
-  const d = hit.point.distanceTo(el.object3D.position);
-  score += d < 0.17 ? 3 : d < 0.34 ? 2 : 1;             // 中心ほど高得点
-  $('score').textContent = score;
-  place(el);
+  const hit = ray.intersectObjects(targets.filter(t => !t.locked).map(t => t.object3D), true)[0];
+  let el = null, points = 0;
+  if (hit) {
+    el = targets.find(t => t.object3D.getObjectById(hit.object.id));
+    const d = hit.point.distanceTo(el.object3D.position);
+    points = d < 0.17 ? 3 : d < 0.34 ? 2 : 1;           // 中心ほど高得点
+    el.locked = true;                                   // 着弾まで的を止める
+  }
+  const to = hit ? hit.point.clone() : ray.ray.at(20, new THREE.Vector3());
+  // タップした側の手元から撃ち出す
+  const from = camera.localToWorld(new THREE.Vector3(side * 0.6, -0.45, -1));
+
+  fireBeam(from, to, () => {
+    if (!el) return;
+    score += points;
+    $('score').textContent = score;
+    el.locked = false;
+    place(el);
+  });
+}
+
+function fireBeam(from, to, done) {
+  const THREE = AFRAME.THREE;
+  const scene = document.querySelector('a-scene').object3D;
+  const beam = new THREE.Group();
+  [[0.025, '#ffffff', 1], [0.07, '#00bfff', 0.5]].forEach(([r, color, opacity]) => {   // 芯と光
+    const geo = new THREE.CylinderGeometry(r, r, 1, 8);
+    geo.rotateX(Math.PI / 2);                           // 長さ方向をZ軸に
+    beam.add(new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity })));
+  });
+  scene.add(beam);
+  const total = from.distanceTo(to), start = performance.now();
+  (function fly(now) {
+    const k = Math.min(((now || start) - start) / 200, 1);   // 0.2秒で到達
+    const head = Math.max(0, k) * total, tail = Math.max(0, head - 1.5);
+    beam.position.lerpVectors(from, to, (head + tail) / 2 / total);
+    beam.lookAt(to);
+    beam.scale.z = Math.max(head - tail, 0.01);
+    if (k < 1) return requestAnimationFrame(fly);
+    scene.remove(beam);
+    beam.children.forEach(m => { m.geometry.dispose(); m.material.dispose(); });
+    done();
+  })();
 }
 
 // 的は上下に動き、照準の高さを通る
 (function move(t) {
   targets.forEach(el => {
+    if (el.locked) return;
     el.object3D.position.y = 1.6 + Math.sin((t || 0) / 700 + el.phase) * 0.7;
     el.object3D.lookAt(0, el.object3D.position.y, 0);
   });
   requestAnimationFrame(move);
 })();
 
-['left', 'right'].forEach(id => $(id).addEventListener('pointerdown', e => { e.preventDefault(); shoot(); }));
+['left', 'right'].forEach(id => $(id).addEventListener('pointerdown', e => { e.preventDefault(); shoot(id === 'left' ? -1 : 1); }));
 
 $('start').addEventListener('click', () => {
   if (!targets.length) targets = [makeTarget(), makeTarget(), makeTarget()];
