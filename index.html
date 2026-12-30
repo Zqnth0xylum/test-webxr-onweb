@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>WebXR はじめの一歩</title>
+  <script src="https://aframe.io/releases/1.7.1/aframe.min.js"></script>
+</head>
+<body>
+  <a-scene>
+    <!-- 箱: クルクル回る -->
+    <a-box position="-1.2 1.2 -3" rotation="0 45 0" color="tomato"
+      animation="property: rotation; to: 0 405 0; loop: true; dur: 6000; easing: linear"></a-box>
+
+    <!-- 球: 上下にふわふわ動く -->
+    <a-sphere position="1.2 1.2 -3" radius="0.6" color="deepskyblue"
+      animation="property: position; to: 1.2 1.8 -3; dir: alternate; loop: true; dur: 2000; easing: easeInOutSine"></a-sphere>
+
+    <a-text value="Hello WebXR!" position="0 2.6 -3" align="center" color="#333" width="6"></a-text>
+
+    <!-- 床と背景 -->
+    <a-plane position="0 0 -3" rotation="-90 0 0" width="8" height="8" color="#7a9"></a-plane>
+    <a-sky color="#e8f0ff"></a-sky>
+  </a-scene>
+</body>
+</html>
